@@ -11,6 +11,12 @@ class PageExtractor(Protocol):
     def extract(self, pdf_path: Path, document_id: str) -> list[DocumentElement]: ...
 
 
+class PerPageExtractor(Protocol):
+    """Contract used by the resumable offline ingestion pipeline."""
+
+    def extract_page(self, pdf_path: Path, document_id: str, page_number: int) -> list[DocumentElement]: ...
+
+
 class PyMuPDFTextExtractor:
     """Extract page blocks locally.
 
@@ -41,6 +47,30 @@ class PyMuPDFTextExtractor:
                         position_on_page=self._position(x0, y0, page.rect.width, page.rect.height),
                         page_metadata={"page_number": page_idx, "source": str(pdf_path)},
                     ))
+        return result
+
+    def extract_page(self, pdf_path: Path, document_id: str, page_number: int) -> list[DocumentElement]:
+        try:
+            import fitz  # type: ignore[import-not-found]
+        except ImportError as exc:
+            raise RuntimeError("Install the PDF extra: pip install -e '.[pdf]'") from exc
+        result: list[DocumentElement] = []
+        with fitz.open(pdf_path) as pdf:
+            page = pdf[page_number - 1]
+            blocks = sorted(page.get_text("blocks"), key=lambda item: (item[1], item[0]))
+            for block_idx, (x0, y0, x1, y1, text, *_rest) in enumerate(blocks, start=1):
+                content = " ".join(text.split())
+                if not content:
+                    continue
+                result.append(DocumentElement(
+                    object_id=f"{document_id}/page_{page_number}-obj_{block_idx:03d}",
+                    page_number=page_number,
+                    type="section_header" if self._is_heading(content) else "paragraph",
+                    content=content, summary=content, title_or_heading=content[:120],
+                    bbox=BoundingBox(x0, y0, x1, y1),
+                    position_on_page=self._position(x0, y0, page.rect.width, page.rect.height),
+                    page_metadata={"page_number": page_number, "source": str(pdf_path)},
+                ))
         return result
 
     @staticmethod
