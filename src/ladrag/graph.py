@@ -5,11 +5,11 @@ from collections import defaultdict
 
 import networkx as nx
 
-from .types import DocumentElement
+from .types import DocumentElement, DocumentRelation
 
 
 class DocumentGraphBuilder:
-    def build(self, elements: list[DocumentElement]) -> nx.Graph:
+    def build(self, elements: list[DocumentElement], relations: list[DocumentRelation] | None = None) -> nx.Graph:
         graph = nx.Graph()
         by_page: dict[int, list[DocumentElement]] = defaultdict(list)
         for element in elements:
@@ -29,6 +29,12 @@ class DocumentGraphBuilder:
                 elif active_section:
                     graph.add_edge(element.object_id, active_section, type="is_part_of_section", weight=2.0)
                 previous = element
+        for relation in relations or []:
+            if relation.from_object in graph and relation.to_object in graph:
+                graph.add_edge(
+                    relation.from_object, relation.to_object, type=relation.type,
+                    weight=max(relation.confidence, 0.01), provenance=relation.provenance,
+                )
         return graph
 
     @staticmethod

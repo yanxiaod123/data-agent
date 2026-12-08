@@ -33,6 +33,44 @@ class DocumentElement:
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "DocumentElement":
+        data = dict(data)
+        if data.get("bbox"):
+            data["bbox"] = BoundingBox(**data["bbox"])
+        return cls(**data)
+
+
+@dataclass(frozen=True)
+class DocumentRelation:
+    """An explicit, auditable relationship between two extracted elements."""
+
+    from_object: str
+    to_object: str
+    type: str
+    confidence: float = 1.0
+    provenance: str = "heuristic"
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class WorkingMemory:
+    """The cross-page state described in the LAD-RAG ingestion procedure."""
+
+    section_queue: list[dict[str, str]] = field(default_factory=list)
+    active_entities: list[dict[str, Any]] = field(default_factory=list)
+    semantic_topics: list[str] = field(default_factory=list)
+    unresolved_objects: list[dict[str, str]] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "WorkingMemory":
+        return cls(**data)
+
 
 @dataclass
 class RetrievalResult:

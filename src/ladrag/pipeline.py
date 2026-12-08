@@ -5,6 +5,7 @@ from pathlib import Path
 from .extractors import PageExtractor, PyMuPDFTextExtractor
 from .graph import DocumentGraphBuilder
 from .index import TfidfNodeIndex
+from .offline import OfflineIngestionConfig, OfflineIngestor
 from .retrieval import DynamicRetriever
 from .types import IngestedDocument, RetrievalResult
 
@@ -19,6 +20,12 @@ class LADRAG:
         identifier = document_id or path.stem
         elements = self.extractor.extract(path, identifier)
         return IngestedDocument(identifier, DocumentGraphBuilder().build(elements), TfidfNodeIndex(elements))
+
+    def ingest_offline(self, pdf_path: str | Path, artifact_root: str | Path, document_id: str | None = None) -> IngestedDocument:
+        """Persist per-page extraction, memory, relations, graph, and manifest artifacts."""
+        if not hasattr(self.extractor, "extract_page"):
+            raise TypeError("Offline ingestion requires an extractor implementing extract_page")
+        return OfflineIngestor(self.extractor, OfflineIngestionConfig(Path(artifact_root))).ingest(pdf_path, document_id)
 
     @staticmethod
     def retrieve(document: IngestedDocument, question: str, limit: int = 8) -> RetrievalResult:
