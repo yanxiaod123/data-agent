@@ -20,7 +20,7 @@
 
 **建议里程碑**　M1–M2 完成可验证的环境和会话骨架。M3–M5 完成受治理问数。M6–M8 完成首版跨源分析。M4 可与 M3 独立开发，M5 和 M6 共用结果与证据格式。权限、预算和审计在各模块首次接入资源时实现，M8 负责联合验证。
 
-**仓库接入**　建议在线模块放在 `src/data_agent/`，保留现有 `src/ladrag/`。首次增加包时更新 [pyproject.toml](../../pyproject.toml) 的 wheel packages，检查安装后的导入并保留现有 CLI。M3 再锁定 Python、deepagents、langgraph 与持久化驱动的兼容版本，验证最小构建、工具上下文、断点恢复和禁用执行。测试目录对应 `tests/data_agent/`，避免在线依赖侵入离线提取代码。
+**仓库接入**　产品模块放在根目录的 `data_agent/`，测试放在 `tests/data_agent/`。论文复现与检索策略验证独立放在 `research/ladrag/`，拥有自己的依赖、CLI、文档和测试。根项目打包 `data_agent`，研究项目单独打包 `ladrag`。两者通过 uv workspace 共用锁文件，产品不默认依赖论文代码。后续检索实现通过产品侧适配器接入，详细边界见 [仓库结构说明](../repository-structure.md)。M3 再锁定 Deep Agents、LangGraph 与持久化驱动的兼容版本，验证上下文和断点恢复。
 
 ### 第一个开发任务
 

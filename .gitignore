@@ -10,3 +10,8 @@ data-agent.db
 *.db-shm
 *.db-wal
 dist/
+
+# Local tooling and operating-system metadata
+.DS_Store
+.idea/
+.ruff_cache/

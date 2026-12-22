@@ -1,7 +1,5 @@
-# Third-party dependencies
+# 第三方代码
 
-Keep external code, model adapters, and vendored evaluation tooling in a separate
-directory. Do not place first-party LAD-RAG implementation code here.
+此目录用于确实需要随仓库保存的外部源码或工具。引入时记录上游地址、版本和许可证，优先通过包管理器安装正式依赖。
 
-This repository intentionally does not vendor a paper implementation: no official
-LAD-RAG repository was linked by the authors as of 2026-11-19.
+自行实现的论文复现与检索策略验证位于 [research/ladrag](../research/ladrag/)，产品代码位于 [data_agent](../data_agent/)。

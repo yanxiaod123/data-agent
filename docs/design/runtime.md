@@ -217,9 +217,9 @@ async with binder.acquire(run_id, epoch) as binding:
 
 ### 文档检索与证据
 
-现有 [离线处理](../offline_data_pipeline.md) 通过 [OfflineIngestor](../../src/ladrag/offline.py) 按页生成工作记忆、关系和图。该工作记忆服务于跨页解析，禁止写入个人或项目长期记忆。
+以下以 LAD-RAG 作为候选策略说明接入方式，产品检索接口应可替换具体实现。现有 [离线处理](../../research/ladrag/docs/offline_data_pipeline.md) 通过 [OfflineIngestor](../../research/ladrag/src/ladrag/offline.py) 按页生成工作记忆、关系和图。该工作记忆服务于跨页解析，禁止写入个人或项目长期记忆。
 
-- 摄取服务分配不可猜测的文档版本 ID 和独立根目录，显式传给 [LADRAG.ingest_offline](../../src/ladrag/pipeline.py)。避免同名 PDF 按文件名复用目录。复用前核对源摘要、解析配置和版本。原始 manifest 和元素 page_metadata 中的本机路径仅内部可见。
+- 摄取服务分配不可猜测的文档版本 ID 和独立根目录，显式传给 [LADRAG.ingest_offline](../../research/ladrag/src/ladrag/pipeline.py)。避免同名 PDF 按文件名复用目录。复用前核对源摘要、解析配置和版本。原始 manifest 和元素 page_metadata 中的本机路径仅内部可见。
 - 新增索引加载适配器，从已发布版本恢复图与索引。首版只支持整份文档同一 ACL，先筛授权文档，再逐份调用 `LADRAG.retrieve`，合并结果时校验每个节点归属。不能支持的细粒度文档先不入库。检索文本作为不可信资料，不执行其中的工具指令。
 - 引用 D1 记录库、文档版本、页码、元素 ID、片段和可选坐标。引用 Q1 记录查询、指标版本、过滤、时间、结果行和计算式。输出校验器确认引用存在、属于本次 Run、数值能由结果重算。打开引用时再检查权限。历史引用指向原版本，失效时不静默替换为新版。
 
