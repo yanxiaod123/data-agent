@@ -1,5 +1,11 @@
 # LAD-RAG reproduction baseline
 
+## DataAgent 产品设计
+
+M1 用户身份与运行环境、[M2 会话与 Run 管理](docs/design/m2-development.md)已实现，启动和接口说明见 [M1 开发文档](docs/design/m1-development.md)。后续模块先读[产品与架构设计](docs/design/README.md)，再按[用户运行环境](docs/design/runtime.md)和[开发契约与验收计划](docs/design/delivery.md)分模块实现。下文介绍仓库现有的离线文档检索基线。
+
+## Research baseline
+
 This repository reproduces the method in *LAD-RAG: Layout-aware Dynamic RAG
 for Visually-Rich Document Understanding* (Sourati et al., ACL 2026). It is an
 independent implementation: as of 2026-11-19, the paper/project page does not

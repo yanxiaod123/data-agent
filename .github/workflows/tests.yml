@@ -1,0 +1,30 @@
+name: Tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: data_agent
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: data_agent_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U data_agent -d data_agent_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv
+      - run: uv sync --frozen --extra dev --extra pdf
+      - run: uv run ruff check src/data_agent tests/data_agent migrations
+      - run: uv run pytest -q
+      - run: uv run pytest tests/data_agent -q
+        env:
+          DATA_AGENT_TEST_DATABASE_URL: postgresql+psycopg://data_agent:local_test_only@localhost:5432/data_agent_test
+      - run: uv build
