@@ -28,3 +28,19 @@ jobs:
         env:
           DATA_AGENT_TEST_DATABASE_URL: postgresql+psycopg://data_agent:local_test_only@localhost:5432/data_agent_test
       - run: uv build
+  memtrust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install uv
+      - run: uv sync --frozen --extra dev --extra mem0 --extra openviking
+        working-directory: third-party/memtrust
+      - run: uv run --no-sync ruff check src tests
+        working-directory: third-party/memtrust
+      - run: uv run --no-sync pytest -q
+        working-directory: third-party/memtrust
+        env:
+          MEM0_TELEMETRY: 'False'
