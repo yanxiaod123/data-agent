@@ -5,3 +5,8 @@ __pycache__/
 artifacts/
 data/
 tmp/
+data-agent.db
+*.db-journal
+*.db-shm
+*.db-wal
+dist/
