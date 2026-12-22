@@ -1,13 +1,13 @@
 # M1 用户身份与运行环境
 
-M1 已实现数据库迁移、身份会话、项目与成员、默认环境、资源登记、授权、用户工作区和审计。接入位置为 [data_agent](../../src/data_agent/)，已有 LAD-RAG 包继续独立使用。M2 可以直接调用授权服务和范围解析服务。
+M1 已实现数据库迁移、身份会话、项目与成员、默认环境、资源登记、授权、用户工作区和审计。接入位置为 [data_agent](../../data_agent/)，已有 LAD-RAG 包继续独立使用。M2 可以直接调用授权服务和范围解析服务。
 
 ## 启动与身份初始化
 
 使用 Python 3.10 及以上版本，从仓库根目录执行。默认数据库为当前目录的 SQLite 文件，适合本地开发。PostgreSQL 使用同一迁移和 ORM，设置 `DATA_AGENT_DATABASE_URL=postgresql+psycopg://...` 即可切换。运行服务前显式迁移，应用启动不会自动创建表。
 
 ```bash
-uv sync --extra dev --extra pdf
+uv sync --extra dev
 uv run alembic upgrade head
 uv run data-agent bootstrap --tenant 示例企业 --subject owner-subject --name 项目管理员
 ```
@@ -36,7 +36,7 @@ uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 
 ## 表结构
 
-[初始迁移](../../migrations/versions/0001_m1_identity_environments_and_.py) 是可独立执行和回退的固定 schema。[ORM 模型](../../src/data_agent/models.py) 描述当前结构。主键为服务端生成的 UUID。
+[初始迁移](../../migrations/versions/0001_m1_identity_environments_and_.py) 是可独立执行和回退的固定 schema。[ORM 模型](../../data_agent/models.py) 描述当前结构。主键为服务端生成的 UUID。
 
 | 表 | 内容与数据库约束 |
 | --- | --- |
@@ -115,7 +115,7 @@ uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 
 ## 后续模块的接入规则
 
-[Policy](../../src/data_agent/identity/policy.py) 提供 `authorize(principal, action, ResourceRef)` 和 `resolve_scope(principal, project_id, source_ids)`。调用者使用经过认证的 Principal，在事务中读取当前授权，提交同事务的审计记录。拒绝的操作会回滚业务事务，HTTP 层另行记录拒绝审计。所有数据库提交都在发送 HTTP 响应之前完成，审计无法落库时不发布成功结果。
+[Policy](../../data_agent/identity/policy.py) 提供 `authorize(principal, action, ResourceRef)` 和 `resolve_scope(principal, project_id, source_ids)`。调用者使用经过认证的 Principal，在事务中读取当前授权，提交同事务的审计记录。拒绝的操作会回滚业务事务，HTTP 层另行记录拒绝审计。所有数据库提交都在发送 HTTP 响应之前完成，审计无法落库时不发布成功结果。
 
 项目 admin 只获得配置管理权，auditor 只获得审计读取权。analyst 和 member 不自动获得数据权限。可分别给角色或用户授 discover、query、read、export、view_sql。显式拒绝优先。多个命中的 allow 授权采用约束交集，同字段行范围取交集、允许列取交集、脱敏列取并集。空行范围或空列集合不得被执行器解释成无限制。移除一个限制较严的 allow 授权可能扩大范围，管理端需要展示变更后的有效权限。
 
@@ -128,7 +128,7 @@ Scope 指纹覆盖主体、项目、环境、来源 ID 与版本、有效数据�
 ## 验证
 
 ```bash
-uv run ruff check src/data_agent tests/data_agent migrations
+uv run ruff check data_agent tests/data_agent migrations
 uv run pytest -q
 uv build
 ```
