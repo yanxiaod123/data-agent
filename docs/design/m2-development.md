@@ -7,7 +7,7 @@ M2 已接入 M1 的主体认证、项目成员校验、Scope、环境修订和�
 在已完成 M1 初始化的仓库中应用增量迁移。API 与 worker 使用相同的 DATA_AGENT_DATABASE_URL。
 
 ```bash
-uv sync --extra dev --extra pdf
+uv sync --extra dev
 uv run alembic upgrade head
 uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
@@ -74,7 +74,7 @@ SQLite 使用 BEGIN IMMEDIATE 作为数据库级写锁，跨 API 和 worker 进�
 | cancelling | cancelled、expired |
 | succeeded、failed、cancelled、expired | 终态，不可再次转换 |
 
-[状态机](../../src/data_agent/runs/state.py) 集中验证转换。审批状态保留在状态契约中，M2 不提供进入审批、批准或恢复审批的公开接口，模拟 worker 不会进入该状态。完整审批与对应预算重获由后续审批模块实现。
+[状态机](../../data_agent/runs/state.py) 集中验证转换。审批状态保留在状态契约中，M2 不提供进入审批、批准或恢复审批的公开接口，模拟 worker 不会进入该状态。完整审批与对应预算重获由后续审批模块实现。
 
 领取写入递增 epoch、worker、执行尝试和最多 30 秒的租约，受原 Run 截止时间约束。每次续租和完成都验证状态、代次、租约、当前主体、成员关系、来源范围和版本启用状态。到期租约先被隔离，再重排队，最多执行三次。epoch 是写入资格的代次，不等同于尝试次数，撤销与恢复也会递增。
 
@@ -115,7 +115,7 @@ data: {"run_id":"r1","status":"running"}
 ## 验证
 
 ```bash
-uv run ruff check src/data_agent tests/data_agent migrations
+uv run ruff check data_agent tests/data_agent migrations
 uv run pytest -q
 uv build
 ```
