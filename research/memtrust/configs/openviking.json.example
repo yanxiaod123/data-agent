@@ -1,0 +1,22 @@
+{
+  "storage": {
+    "agfs": {"backend": "local"},
+    "vectordb": {"backend": "local"}
+  },
+  "embedding": {
+    "dense": {
+      "provider": "openai",
+      "model": "text-embedding-3-small",
+      "api_key": "${OPENAI_API_KEY}",
+      "api_base": "https://api.openai.com/v1",
+      "dimension": 1536
+    }
+  },
+  "vlm": {
+    "provider": "openai",
+    "model": "gpt-4o-mini",
+    "api_key": "${OPENAI_API_KEY}",
+    "api_base": "https://api.openai.com/v1",
+    "temperature": 0.0
+  }
+}

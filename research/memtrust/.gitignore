@@ -1,0 +1,7 @@
+.venv/
+.ruff_cache/
+.env
+configs/*.json
+configs/ov.conf
+data/
+runs/

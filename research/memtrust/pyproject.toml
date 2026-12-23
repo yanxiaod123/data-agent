@@ -1,0 +1,35 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "data-agent-memtrust"
+version = "0.1.0"
+description = "Reproducible LoCoMo verification with MemTrust, OpenViking and Mem0"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "memtrust-cli @ git+https://github.com/RudrenduPaul/memtrust.git@5c77f0c9923839b5ee90c4c79c65651e9af242ba",
+]
+
+[project.optional-dependencies]
+mem0 = ["mem0ai==2.0.12"]
+openviking = ["openviking==0.3.24", "xxhash>=3,<4"]
+dev = ["pytest>=8,<10", "ruff>=0.9,<1"]
+
+[project.scripts]
+locomo-bench = "data_agent_memtrust.cli:main"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/data_agent_memtrust"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
