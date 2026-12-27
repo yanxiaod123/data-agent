@@ -453,3 +453,14 @@ def test_cli_provisioning_and_token_storage(platform, monkeypatch, capsys):
     with p["factory"]() as db:
         with pytest.raises(DomainError):
             authenticate(db, token)
+
+
+def test_resource_editor_reads_only_authorized_reference_metadata(platform):
+    p = platform
+    path = f"/projects/{p['p1']}/resources/{p['r1']}"
+    result = p["call"]("admin", "GET", path)
+    assert result.status_code == 200
+    assert result.json()["connector_ref"] == "connectors/sales"
+    assert result.json()["secret_ref"] == "secrets/sales"
+    assert p["call"]("east", "GET", path).status_code == 403
+    assert p["call"]("outsider", "GET", path).status_code == 404

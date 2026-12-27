@@ -481,3 +481,25 @@ def test_shared_worker_preserves_each_users_scope(ready):
     assert rows_east == [{"region": "华东", "amount": 80}]
     assert len(rows_national) == 2
     assert all("private" not in row for row in rows_national)
+
+
+def test_admin_version_catalog_retains_disabled_versions(ready):
+    p = ready
+    path = f"/projects/{p['p1']}/agents"
+    assert p["call"]("east", "GET", path).status_code == 403
+    assert p["call"]("outsider", "GET", path).status_code == 404
+    assert (
+        p["call"](
+            "admin", "PUT", path + "/" + p["version"], json={"enabled": False}
+        ).status_code
+        == 200
+    )
+    result = p["call"]("admin", "GET", path).json()
+    assert result["items"][0]["id"] == p["version"]
+    assert result["items"][0]["enabled"] is False
+    assert (
+        p["call"]("east", "GET", f"/projects/{p['p1']}/workspace").json()[
+            "agent_versions"
+        ]
+        == []
+    )

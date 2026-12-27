@@ -16,6 +16,7 @@ data-agent/
 │   ├── identity/                 # 认证、授权和身份 HTTP 接口
 │   ├── environments/             # 项目、成员、环境、资源配置与 HTTP 接口
 │   └── runs/                     # 会话、Run、状态机、SSE 和模拟 worker
+├── frontend/                    # React / TypeScript 产品前端
 ├── tests/data_agent/             # 产品测试
 ├── migrations/                  # 产品数据库迁移
 ├── alembic.ini                  # 指向当前根目录产品包
@@ -97,3 +98,5 @@ uv sync --frozen --all-packages --all-extras
 ```
 
 同时安装便于实验联调，仍应保留两个项目的独立安装和测试。构建后产品 wheel 的名称以 data_agent 开头，研究 wheel 以 ladrag 开头，旧 dist 里的同名历史构建不代表当前配置。
+
+前端工程已落在 [frontend/](../frontend/README.md)，构建与依赖由独立 package.json 和 package-lock.json 管理。浏览器访问统一 /v1 API，不导入 Python 研究代码。
