@@ -13,6 +13,7 @@ from data_agent.errors import DomainError
 from data_agent.identity.auth import authenticate
 from data_agent.identity.policy import audit, project_member, require_admin
 from data_agent.models import (
+    AgentVersion,
     Conversation,
     Message,
     ProjectAgent,
@@ -26,6 +27,44 @@ from .state import ACTIVE
 
 def mount(app, db_session, principal, bearer):
     router = APIRouter(prefix="/v1")
+
+    @router.get("/projects/{project_id}/agents")
+    def agent_list(
+        project_id: UUID,
+        after: UUID | None = None,
+        limit: int = Query(50, ge=1, le=100),
+        p=Depends(principal),
+        db=Depends(db_session, scope="function"),
+    ):
+        require_admin(db, p, str(project_id))
+        stmt = (
+            select(AgentVersion, ProjectAgent)
+            .join(ProjectAgent, ProjectAgent.agent_version_id == AgentVersion.id)
+            .where(
+                ProjectAgent.project_id == str(project_id),
+                AgentVersion.tenant_id == p.tenant_id,
+            )
+        )
+        if after:
+            stmt = stmt.where(AgentVersion.id > str(after))
+        rows = db.execute(stmt.order_by(AgentVersion.id).limit(limit + 1)).all()
+        audit(db, p, "agents.list", str(project_id), True, "ALLOWED", str(project_id))
+        return {
+            "items": [
+                {
+                    "id": v.id,
+                    "name": v.name,
+                    "version": v.version,
+                    "build_ref": v.build_ref,
+                    "enabled": link.enabled,
+                    "version_enabled": v.enabled,
+                }
+                for v, link in rows[:limit]
+            ],
+            "next_cursor": rows[limit - 1].AgentVersion.id
+            if len(rows) > limit
+            else None,
+        }
 
     @router.post("/projects/{project_id}/agents", status_code=201)
     def publish(

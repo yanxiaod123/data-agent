@@ -215,6 +215,29 @@ def mount(app, db_session, principal):
     ):
         return service.create_resource(db, p, str(project_id), body)
 
+    @router.get("/v1/projects/{project_id}/resources/{resource_id}")
+    def resource_detail(
+        project_id: UUID,
+        resource_id: UUID,
+        p=Depends(principal),
+        db=Depends(db_session, scope="function"),
+    ):
+        require_admin(db, p, str(project_id))
+        resource = service.resource_in_project(db, str(project_id), str(resource_id))
+        audit(db, p, "resource.read", resource.id, True, "ALLOWED", str(project_id))
+        return {
+            key: getattr(resource, key)
+            for key in (
+                "id",
+                "name",
+                "kind",
+                "status",
+                "source_version",
+                "connector_ref",
+                "secret_ref",
+            )
+        }
+
     @router.put("/v1/projects/{project_id}/resources/{resource_id}")
     def resource_put(
         project_id: UUID,
