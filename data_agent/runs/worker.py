@@ -1,5 +1,6 @@
 """Replayable fixture executor. No model or external database is invoked in M2."""
 
+import time
 from contextlib import contextmanager
 
 from data_agent.db import begin_serialized
@@ -21,7 +22,12 @@ def transaction(factory):
 
 
 class MockWorker:
-    def __init__(self, factory, fixtures=None, worker_id="mock-worker"):
+    def __init__(
+        self, factory, fixtures=None, worker_id="mock-worker", execution_delay=0
+    ):
+        if not 0 <= execution_delay <= 10:
+            raise ValueError("execution_delay must be between 0 and 10 seconds")
+        self.execution_delay = execution_delay
         self.factory = factory
         self.fixtures = fixtures or {}
         self.worker_id = worker_id
@@ -34,6 +40,9 @@ class MockWorker:
         if claim is None:
             return None
         try:
+            # Human-paced demo delay happens outside any database transaction.
+            if self.execution_delay:
+                time.sleep(self.execution_delay)
             with transaction(self.factory) as db:
                 run = s.owned(db, claim["run_id"], claim["epoch"])
                 if not s.guard(db, run):

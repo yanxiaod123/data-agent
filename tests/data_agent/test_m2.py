@@ -503,3 +503,30 @@ def test_admin_version_catalog_retains_disabled_versions(ready):
         ]
         == []
     )
+
+
+def test_human_paced_worker_can_be_cancelled_without_publishing(ready, monkeypatch):
+    from types import SimpleNamespace
+
+    from data_agent.runs import worker as worker_module
+
+    p = ready
+    rid = p["submit"](p["create"]()).json()["run_id"]
+    p["worker"].execution_delay = 4
+
+    def cancel_during_delay(seconds):
+        assert seconds == 4
+        assert (
+            p["call"]("east", "POST", f"/runs/{rid}/cancel").json()["status"]
+            == "cancelling"
+        )
+
+    monkeypatch.setattr(
+        worker_module, "time", SimpleNamespace(sleep=cancel_during_delay)
+    )
+    p["worker"].tick()
+    p["worker"].execution_delay = 0
+    p["worker"].tick()
+    final = p["call"]("east", "GET", f"/runs/{rid}").json()
+    assert final["status"] == "cancelled"
+    assert final["result"] is None
