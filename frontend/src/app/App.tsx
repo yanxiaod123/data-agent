@@ -16,6 +16,9 @@ import type { Principal, Project, Workspace } from "../shared/api/types";
 import { useLoad } from "../shared/api/useLoad";
 import { Heading, Notice, short } from "../shared/ui";
 import { Session, ProjectState, useSession } from "./context";
+import { Login } from "../features/identity/Login";
+import { PasswordDialog } from "../features/identity/PasswordDialog";
+import { Dashboard } from "../features/conversations/Dashboard";
 import { Analysis } from "../features/conversations/Analysis";
 import { History } from "../features/conversations/History";
 import {
@@ -29,6 +32,26 @@ import {
 export default function App() {
   const [token, setToken] = useState("");
   const [expired, setExpired] = useState(false);
+  const [restoring, setRestoring] = useState(true);
+  useEffect(() => {
+    const c = new AbortController();
+    new Client("cookie")
+      .get("/me", c.signal)
+      .then(() => {
+        if (!c.signal.aborted) setToken("cookie");
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!c.signal.aborted) setRestoring(false);
+      });
+    return () => c.abort();
+  }, []);
+  if (restoring)
+    return (
+      <main className="page">
+        <Notice>正在恢复登录会话…</Notice>
+      </main>
+    );
   return (
     <BrowserRouter>
       {token ? (
@@ -41,66 +64,15 @@ export default function App() {
           }}
         />
       ) : (
-        <Access
+        <Login
           expired={expired}
-          connect={(t) => {
+          connect={() => {
             setExpired(false);
-            setToken(t);
+            setToken("cookie");
           }}
         />
       )}
     </BrowserRouter>
-  );
-}
-function Access({
-  connect,
-  expired,
-}: {
-  connect: (token: string) => void;
-  expired: boolean;
-}) {
-  const [token, setToken] = useState("");
-  return (
-    <main className="access">
-      <div className="access-brand">
-        <span className="brandmark">✳</span> DataAgent
-      </div>
-      <section className="access-card">
-        <div className="eyebrow">DEVELOPMENT ACCESS</div>
-        <h1>连接你的工作空间</h1>
-        <p className="subtitle">使用服务端签发的开发会话接入真实项目与任务。</p>
-        {expired && (
-          <Notice>连接已结束或身份已失效，请重新输入有效会话。</Notice>
-        )}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            connect(token.trim());
-            setToken("");
-          }}
-        >
-          <label>
-            开发会话凭据
-            <input
-              type="password"
-              required
-              autoComplete="off"
-              maxLength={256}
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="粘贴受信任 CLI 签发的 bearer token"
-            />
-          </label>
-          <button className="button primary" type="submit">
-            连接工作空间 →
-          </button>
-        </form>
-        <p className="hint">
-          凭据仅保存在当前页面内存中，刷新后需要重新连接。企业 SSO 尚未接入。
-        </p>
-        <code>uv run data-agent issue-session --user-id …</code>
-      </section>
-    </main>
   );
 }
 function Connected({
@@ -198,8 +170,19 @@ function NoProjects() {
           </button>
         </form>
       )}
-      <button className="button" onClick={disconnect}>
-        断开连接
+      <button
+        className="button"
+        onClick={async () => {
+          try {
+            await api.send("POST", "/auth/logout");
+          } catch {
+            // Clear the page even if logout cannot reach the server.
+          } finally {
+            disconnect();
+          }
+        }}
+      >
+        退出
       </button>
     </main>
   );
@@ -220,6 +203,8 @@ function ProjectShell({ id }: { id: string }) {
   const { api, projects, me, disconnect } = useSession();
   const nav = useNavigate();
   const location = useLocation();
+  const [lastConversation, rememberConversation] = useState<string>();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const [workspace, setWorkspace] = useState<Workspace>();
   const [error, setError] = useState<unknown>();
   const [rev, refresh] = useState(0);
@@ -270,7 +255,7 @@ function ProjectShell({ id }: { id: string }) {
   const manage = workspace.actions.includes("project.manage"),
     audit = workspace.actions.includes("audit.read");
   const analyze =
-    !manage ||
+    (!manage && !audit) ||
     workspace.sources.some((s) =>
       s.actions.some((a) => a === "query" || a === "read"),
     );
@@ -285,15 +270,21 @@ function ProjectShell({ id }: { id: string }) {
       ? [
           ["settings/resources", "▦", "数据与知识"],
           ["settings/members", "♧", "成员与权限"],
-          ["settings/environment", "⚙", "运行环境"],
-          ["settings/agents", "◈", "Agent 版本"],
+          ["settings/environment", "⚙", "项目运行配置"],
+          ["settings/agents", "◈", "模拟 Agent 版本"],
         ]
       : []),
     ...(audit ? [["audit", "≡", "操作审计"]] : []),
   ];
   return (
     <ProjectState.Provider
-      value={{ id, workspace, refresh: () => refresh((v) => v + 1) }}
+      value={{
+        id,
+        workspace,
+        lastConversation,
+        rememberConversation,
+        refresh: () => refresh((v) => v + 1),
+      }}
     >
       <div className="shell">
         <aside className="sidebar">
@@ -322,7 +313,7 @@ function ProjectShell({ id }: { id: string }) {
             </select>
           </label>
           {analyze && (
-            <Link className="new" to={`/projects/${id}/analysis`}>
+            <Link className="new" to={`/projects/${id}/analysis/new`}>
               ＋　新建分析
             </Link>
           )}
@@ -372,8 +363,16 @@ function ProjectShell({ id }: { id: string }) {
             <div className="topright">
               <span className="prototype">M1 / M2 · 真实接口</span>
               <span className="avatar" title={me.user_id}>
-                {short(me.user_id)}
+                {me.display_name || short(me.user_id)}
               </span>
+              {me.username && (
+                <button
+                  className="button small"
+                  onClick={() => setPasswordOpen(true)}
+                >
+                  修改密码
+                </button>
+              )}
               <button
                 className="button small"
                 onClick={async () => {
@@ -392,24 +391,31 @@ function ProjectShell({ id }: { id: string }) {
           </header>
           <div className="page">
             <Routes>
-              <Route
-                path="analysis"
-                element={
-                  manage && !analyze ? (
+              {analyze && (
+                <>
+                  <Route path="analysis" element={<Dashboard />} />
+                  <Route
+                    path="analysis/new"
+                    element={<Analysis key={location.key} />}
+                  />
+                  <Route path="conversations" element={<History />} />
+                  <Route
+                    path="conversations/:conversationId"
+                    element={<Analysis key={location.pathname} />}
+                  />
+                </>
+              )}
+              {!analyze && (
+                <Route
+                  path="analysis/*"
+                  element={
                     <Navigate
                       replace
-                      to={`/projects/${id}/settings/resources`}
+                      to={`/projects/${id}/${manage ? "settings/resources" : "audit"}`}
                     />
-                  ) : (
-                    <Analysis key={location.key} />
-                  )
-                }
-              />
-              <Route path="conversations" element={<History />} />
-              <Route
-                path="conversations/:conversationId"
-                element={<Analysis key={location.pathname} />}
-              />
+                  }
+                />
+              )}
               {manage && (
                 <>
                   <Route path="settings/resources" element={<Resources />} />
@@ -430,6 +436,9 @@ function ProjectShell({ id }: { id: string }) {
               />
             </Routes>
             <Outlet />
+            {passwordOpen && (
+              <PasswordDialog close={() => setPasswordOpen(false)} />
+            )}
           </div>
         </main>
       </div>

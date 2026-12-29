@@ -17,7 +17,7 @@
 
 ## 本地完整体验
 
-运行 `uv run python scripts/start_demo.py` 可一键启动后台体验环境。后端、模拟 worker、体验项目与分权限账号的准备和启动见 [本地体验说明](docs/local-demo.md)。本地凭据保存在被忽略的 data/demo/accounts.md。
+运行 `uv run python scripts/start_demo.py` 可一键启动后台体验环境。后端、模拟 worker、体验项目与分权限账号的准备和启动见 [本地体验说明](docs/local-demo.md)。本地账号与初始密码保存在被忽略的 data/demo/accounts.md。前端采用账号密码登录，刷新可恢复会话；身份、导航及模拟版本的含义见[身份与权限说明](docs/design/identity-and-permissions.md)。
 
 ## 前端开发
 

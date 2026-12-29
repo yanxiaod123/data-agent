@@ -14,8 +14,11 @@ import { useRunEvents } from "../runs/useRunEvents";
 
 export function Analysis() {
   const { api, disconnect } = useSession();
-  const { id, workspace } = useProject();
+  const { id, workspace, rememberConversation } = useProject();
   const { conversationId } = useParams();
+  useEffect(() => {
+    if (conversationId) rememberConversation(conversationId);
+  }, [conversationId]);
   const navigate = useNavigate();
   const [query] = useSearchParams();
   const requestedRun = query.get("run");
@@ -179,7 +182,7 @@ export function Analysis() {
       <>
         <Heading title="此会话当前不可访问" />
         <Notice error={error} />
-        <Link className="button primary" to={`/projects/${id}/analysis`}>
+        <Link className="button primary" to={`/projects/${id}/analysis/new`}>
           重新选择来源
         </Link>
       </>
@@ -190,7 +193,7 @@ export function Analysis() {
         title={conversationId ? "分析会话" : "把问题，变成有依据的结论。"}
         actions={
           conversationId ? (
-            <Link className="button" to={`/projects/${id}/analysis`}>
+            <Link className="button" to={`/projects/${id}/analysis/new`}>
               新建分析
             </Link>
           ) : undefined

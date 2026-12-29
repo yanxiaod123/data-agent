@@ -12,13 +12,13 @@
 | 会话、受限占位与删除入口 | [04 会话历史](screens/04-history.png) |
 | 管理员来源目录 | [05 数据与知识](screens/05-resources.png) |
 | 按动作授予行列权限 | [06 来源授权](screens/06-grants.png) |
-| 执行限额、配置修订与暂停 | [07 运行环境](screens/07-environment.png) |
+| 执行限额、配置修订与暂停 | [07 项目运行配置（早期截图）](screens/07-environment.png) |
 | 审计员独立工作区 | [08 操作审计](screens/08-audit.png) |
 | 当前 M2 mock 返回的展示 | [09 当前接口视图](screens/09-current-mock.png) |
 | 撤权后隐藏历史内容 | [10 范围变化](screens/10-scope-changed.png) |
 | 窄屏纵向布局 | [11 窄屏适配](screens/11-mobile.png) |
 | 已有用户角色与状态管理 | [12 成员与权限](screens/12-members.png) |
-| 模拟 Agent 发布与启停 | [13 Agent 版本](screens/13-agent-versions.png) |
+| 模拟 Agent 发布与启停 | [13 模拟 Agent 版本](screens/13-agent-versions.png) |
 
 顶部角色选择用于演示业务用户、项目管理员与审计员，正式产品根据实际 actions 和来源授权显示入口。分析页可在完整目标体验和当前 M1/M2 之间切换，也可预览排队、执行、取消、失败、超时、额度不足、无来源和权限变化状态。
 
@@ -34,3 +34,5 @@ NODE_PATH=/tmp/dataagent-prototype-tools/node_modules node docs/prototype/check.
 ```
 
 默认 Chrome 路径为 macOS 的 /Applications/Google Chrome.app/Contents/MacOS/Google Chrome。其他平台可通过 CHROME_EXECUTABLE 指定路径。脚本生成 screens/ 下的关键页面图。
+
+当前应用已增加账号密码登录、独立工作台概览与新建分析页，默认审计员只显示审计入口；静态截图为早期视觉快照，最新入口与权限以[前端交接](frontend-handoff.md)和[身份与权限说明](../design/identity-and-permissions.md)为准。

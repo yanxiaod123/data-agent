@@ -36,7 +36,7 @@ export function History() {
       <Heading
         title="会话历史"
         actions={
-          <Link className="button primary" to={`/projects/${id}/analysis`}>
+          <Link className="button primary" to={`/projects/${id}/analysis/new`}>
             ＋ 新建分析
           </Link>
         }
@@ -81,7 +81,7 @@ export function History() {
                 ) : (
                   <Link
                     className="button small"
-                    to={`/projects/${id}/analysis`}
+                    to={`/projects/${id}/analysis/new`}
                   >
                     重新选来源
                   </Link>
