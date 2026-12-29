@@ -390,3 +390,18 @@ class Reservation(Record, Base):
         CheckConstraint("state IN ('held','released')"),
         Index("reservations_held", "scope_kind", "scope_id", "state"),
     )
+
+
+class LocalAccount(Record, Base):
+    __tablename__ = "local_accounts"
+    tenant_id: Mapped[str] = mapped_column(String(36))
+    user_id: Mapped[str] = mapped_column(String(36), unique=True)
+    username: Mapped[str] = mapped_column(String(120), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    password_changed_at: Mapped[int] = mapped_column(BigInteger, default=now)
+    __table_args__ = (
+        ForeignKeyConstraint(["tenant_id", "user_id"], ["users.tenant_id", "users.id"]),
+        CheckConstraint("failed_attempts >= 0"),
+    )

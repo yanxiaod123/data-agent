@@ -55,3 +55,17 @@ def authenticate(db, token: str) -> Principal:
     if row is None:
         raise DomainError(401, "AUTH_REQUIRED")
     return Principal(row.User.tenant_id, row.User.id, row.User.tenant_role)
+
+
+COOKIE_NAME = "data_agent_session"
+
+
+def request_token(request, credentials):
+    if credentials is not None:
+        return credentials.credentials
+    return request.cookies.get(COOKIE_NAME, "")
+
+
+def require_browser_header(request):
+    if request.headers.get("x-requested-with") != "DataAgent":
+        raise DomainError(403, "BROWSER_REQUEST_REQUIRED")

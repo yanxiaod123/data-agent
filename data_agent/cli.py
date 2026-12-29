@@ -32,6 +32,12 @@ def main():
     token.add_argument("--ttl", type=int, default=3600)
     revoke = commands.add_parser("revoke-sessions")
     revoke.add_argument("--user-id", required=True)
+    password = commands.add_parser(
+        "set-password",
+        help="Provision/reset a local login; password is prompted securely",
+    )
+    password.add_argument("--user-id", required=True)
+    password.add_argument("--username", required=True)
     worker = commands.add_parser("worker", help="Run the M2 durable mock executor")
     worker.add_argument(
         "--fixtures", help="Trusted JSON mapping resource UUIDs to test rows"
@@ -96,7 +102,21 @@ def main():
             tenant = db.get(Tenant, person.tenant_id) if person else None
             if person is None or person.status != "active" or tenant.status != "active":
                 parser.error("Active identity not found")
-            if args.command == "issue-session":
+            if args.command == "set-password":
+                from getpass import getpass
+
+                from data_agent.identity.passwords import set_password
+
+                secret = getpass("New password (12–128 characters): ")
+                if secret != getpass("Confirm password: "):
+                    parser.error("Passwords do not match")
+                set_password(db, person, args.username, secret)
+                output = {
+                    "user_id": person.id,
+                    "username": args.username,
+                    "password_set": True,
+                }
+            elif args.command == "issue-session":
                 if not 1 <= args.ttl <= 86400:
                     parser.error("TTL must be between 1 and 86400 seconds")
                 output = {"token": issue_session(db, person, args.ttl)}

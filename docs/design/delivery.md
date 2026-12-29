@@ -8,7 +8,7 @@
 
 | 模块与建议目录 | 依赖 | 本模块交付 | 合入前演示 |
 | --- | --- | --- | --- |
-| M1 `identity/`、`environments/` | 无 | 租户、项目、成员、来源目录、按动作授权、配置修订和最小审计 | 两人进入同一项目，看到各自目录与范围。篡改项目或来源 ID 无效 |
+| M1 `identity/`、`environments/` | 无 | 账号密码与 Cookie 会话、租户、项目、成员、来源目录、按动作授权、配置修订和最小审计 | 两人进入同一项目，看到各自目录与范围。篡改项目或来源 ID 无效 |
 | M2 `conversations/`、`runs/` | M1 | 静态 Agent 版本、会话、幂等提交、单写、事件、租约、预算预占、取消和模拟执行器 | 同键重试只生成一个 Run，两个用户可并发，刷新页面后可续看进度 |
 | M3 `runtime/` | M2 | RunBinding、受限工具入口、Deep Agents 适配器、检查点代理和恢复 | 测试模型调用同一个工具，甲乙结果不同。进程退出后重启，追问不重复写消息 |
 | M4 `artifacts/` | M2 | 私有对象、元数据、暂存与发布、授权预览、CSV、到期清理 | 查询获准但导出受限。取消后无可读的半成品 |
@@ -35,6 +35,7 @@
 
 | 表或表组 | 核心字段 | 约束及常用索引 |
 | --- | --- | --- |
+| users / local_accounts / auth_sessions | 用户、规范化用户名、密码摘要、失败锁定、会话摘要及过期/吊销 | 用户名全局唯一、每用户一个本地账号；会话继承用户租户，不在密码表保存明文 |
 | tenants / projects / memberships | tenant、project、user、roles、status、access_revision | 每项目每用户一份有效成员关系。按 user 查项目 |
 | environments / environment_revisions | status、current_revision、policy_ref、limits、storage_ref、model_policy_ref | 每项目一个默认环境。修订不可变 |
 | resources / grants | kind、source_version、connector_ref、secret_ref、subject、actions、row_policy_ref、column_rules、expires_at | 按主体与资源查授权，凭证只存引用 |
@@ -89,6 +90,9 @@ CREATE UNIQUE INDEX operations_once
 
 | 方法与路径 | 行为 | 返回 |
 | --- | --- | --- |
+| POST /auth/login | 验证账号密码并设置 HttpOnly Cookie | 200，expires_in；失败统一 401 |
+| POST /auth/password | 验证旧密码后改密，吊销全部会话 | 204 |
+| POST /auth/logout | 吊销当前会话并清除 Cookie | 204 |
 | GET /projects | 列出当前成员项目 | 名称、项目 ID、可用状态 |
 | GET /projects/{p}/workspace | 读取默认环境的用户视图 | 可见来源、范围摘要、可用 Agent 版本和动作 |
 | POST /projects/{p}/conversations | 选择 Agent 和来源 | 201，固定版本、会话 ID、范围摘要 |

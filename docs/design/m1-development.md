@@ -1,6 +1,6 @@
 # M1 用户身份与运行环境
 
-M1 已实现数据库迁移、身份会话、项目与成员、默认环境、资源登记、授权、用户工作区和审计。接入位置为 [data_agent](../../data_agent/)，已有 LAD-RAG 包继续独立使用。M2 可以直接调用授权服务和范围解析服务。
+M1 已实现数据库迁移、账号密码、身份会话、项目与成员、默认环境、资源登记、授权、用户工作区和审计。接入位置为 [data_agent](../../data_agent/)，已有 LAD-RAG 包继续独立使用。M2 可以直接调用授权服务和范围解析服务。
 
 ## 启动与身份初始化
 
@@ -16,13 +16,15 @@ uv run data-agent bootstrap --tenant 示例企业 --subject owner-subject --name
 
 ```bash
 uv run data-agent create-user --tenant-id <tenant_id> --subject analyst-subject --name 分析师
+uv run data-agent set-password --user-id <user_id> --username <username>
 uv run data-agent issue-session --user-id <user_id> --ttl 3600
 uv run data-agent revoke-sessions --user-id <user_id>
 uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
-签发会话时只输出一次 bearer token，数据库保存摘要。API 使用 `Authorization: Bearer <token>`，不接受用户或租户身份请求头。每次认证检查会话、用户和租户当前状态。`POST /v1/auth/logout` 撤销当前会话。生产中的用户身份由企业身份系统确认后调用受信任的会话签发入口，SSO 登录回调尚未接入。CLI 依赖操作员已有的数据库权限，无公开注册或令牌签发 API。
+业务前端使用账号密码登录，set-password 以隐藏输入开通或重置密码。0003 迁移增加 local_accounts；已有用户需开通账号后才能密码登录。密码使用 Argon2id 保存，登录返回 1 小时 HttpOnly Cookie，刷新恢复、退出吊销、改密吊销全部会话。Cookie 写操作和登录需 `X-Requested-With: DataAgent`，HTTPS 部署设置 `DATA_AGENT_COOKIE_SECURE=1`。用户名、锁定规则及错误约定见[身份与权限说明](identity-and-permissions.md)。
 
+CLI 签发 bearer token 的联调方式仍可使用，签发时只输出一次，数据库保存摘要，API 使用 `Authorization: Bearer <token>`。每次认证检查会话、用户和租户状态，不接受用户或租户身份请求头。CLI 依赖操作员的数据库权限，不提供公开注册或令牌签发 API。企业 SSO 尚未接入。
 启动后在 [OpenAPI 页面](http://127.0.0.1:8000/docs) 填入 bearer token 进行联调。创建租户和首位管理员后，通过以下顺序配置一个可访问的项目。
 
 1. `POST /v1/projects` 创建项目及默认环境，创建者自动成为项目管理员。
@@ -42,6 +44,7 @@ uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 | --- | --- |
 | tenants | 租户名称、启用状态 |
 | users | 租户内外部身份、显示名、租户角色和状态，外部身份在租户内唯一 |
+| local_accounts | 用户唯一、全局唯一的规范化用户名、Argon2id 摘要、失败次数、锁定与改密时间；复合外键保证同租户 |
 | auth_sessions | 用户归属、令牌摘要、过期与撤销状态，摘要唯一 |
 | projects | 租户归属、项目名称、状态和访问修订号 |
 | memberships | 项目成员、角色和状态，每项目每用户唯一，复合外键保证同租户 |
@@ -59,7 +62,9 @@ uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 
 | 方法与路径 | 权限与行为 |
 | --- | --- |
-| GET /me | 当前认证主体 |
+| POST /auth/login | 账号密码验证，Cookie 会话；统一 401 错误与临时锁定 |
+| POST /auth/password | 验证当前密码后修改，吊销所有会话 |
+| GET /me | 当前认证主体、显示名与本地用户名 |
 | POST /auth/logout | 撤销当前会话 |
 | GET /projects | 仅列当前有效成员项目 |
 | POST /projects | 租户管理员创建项目 |
@@ -78,9 +83,11 @@ uv run uvicorn data_agent.api:create_app --factory --host 127.0.0.1 --port 8000
 | DELETE /projects/{p}/resources/{r}/grants/{g} | 项目管理员撤销授权 |
 | POST /projects/{p}/authorize | 对当前用户可发现来源返回单动作决策，不可见来源统一 404 |
 | POST /projects/{p}/scope | 解析所选来源的当前数据权限，有任一不可用来源即拒绝整次请求 |
-| GET /projects/{p}/audit | auditor 角色查看项目操作记录，管理员需要另授该角色 |
+| GET /projects/{p}/audit | auditor 角色查看项目操作记录，项目角色当前单选，admin 不自动拥有审计权 |
 
-列表支持 `after` 和 `limit`，结果为 `items` 与 `next_cursor`。环境历史的游标是修订号，其余为 UUID，审计 UUID 游标用于遍历当前记录，不作为后续事件流的顺序契约。workspace 按用户过滤返回全部可见来源，Agent 版本列表预留为空，由 M2 接入。资源目录不向业务用户返回连接器和密钥引用。
+列表支持 `after` 和 `limit`，结果为 `items` 与 `next_cursor`。环境历史的游标是修订号，其余为 UUID，审计 UUID 游标用于遍历当前记录，不作为后续事件流的顺序契约。workspace 按用户过滤返回全部可见来源，Agent 版本列表已由 M2 接入，仅列项目启用版本。资源目录不向业务用户返回连接器和密钥引用。
+
+管理端称为“项目运行配置”，后端仍使用 Environment 与 /environment。该对象不自动启动进程或容器；当前 run_seconds、状态与修订已生效，查询限额、存储及模型引用待相应执行器接入。
 
 配置更新的示例请求如下。
 

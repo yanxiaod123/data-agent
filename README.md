@@ -15,6 +15,18 @@
 
 完整目录和后续模块放置方式见[仓库结构说明](docs/repository-structure.md)。
 
+## 本地完整体验
+
+运行 `uv run python scripts/start_demo.py` 可一键启动后台体验环境。后端、模拟 worker、体验项目与分权限账号的准备和启动见 [本地体验说明](docs/local-demo.md)。本地账号与初始密码保存在被忽略的 data/demo/accounts.md。前端采用账号密码登录，刷新可恢复会话；身份、导航及模拟版本的含义见[身份与权限说明](docs/design/identity-and-permissions.md)。
+
+## 前端开发
+
+已建立 [React / TypeScript 前端工程](frontend/README.md)，对接 M1/M2 真实接口。开发命令为 `cd frontend && npm ci && npm run dev`，后端与 worker 启动方式见工程说明。
+
+## 前端原型
+
+[可点击产品原型](docs/prototype/index.html) · [原型图总览](docs/prototype/gallery.html) · [前端交接说明](docs/prototype/frontend-handoff.md)
+
 ## 产品开发
 
 使用 Python 3.10 及以上版本，在仓库根目录执行。默认使用本地 SQLite，切换 PostgreSQL 可设置 DATA_AGENT_DATABASE_URL。
