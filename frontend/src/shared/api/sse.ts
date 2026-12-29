@@ -51,7 +51,7 @@ export async function readEvents(
 ) {
   const response = await fetch(`/v1/runs/${runId}/events`, {
     headers: {
-      Authorization: `Bearer ${token}`,
+      ...(token !== "cookie" ? { Authorization: `Bearer ${token}` } : {}),
       "Last-Event-ID": String(last),
     },
     signal,

@@ -7,14 +7,19 @@ async function connect(
   page: import("@playwright/test").Page,
   role = "analyst",
 ) {
-  await page.goto(`/projects/${fixture().project_id}/analysis`);
-  await page.getByLabel("开发会话凭据").fill(fixture().tokens[role]);
-  await page.getByRole("button", { name: "连接工作空间 →" }).click();
+  await page.goto(`/projects/${fixture().project_id}/analysis/new`);
+  await page
+    .getByLabel("账号", { exact: true })
+    .fill(fixture().accounts[role].username);
+  await page
+    .getByLabel("密码", { exact: true })
+    .fill(fixture().accounts[role].password);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "退出", exact: true }),
   ).toBeVisible();
 }
-test("real project, submit, completion, history, deletion and memory-only credentials", async ({
+test("real project, submit, completion, history, deletion and HttpOnly session", async ({
   page,
 }) => {
   await connect(page);
@@ -45,7 +50,13 @@ test("real project, submit, completion, history, deletion and memory-only creden
   await page.getByRole("button", { name: "删除", exact: true }).click();
   await expect(page.getByRole("link", { name: "打开会话" })).toHaveCount(0);
   await page.reload();
-  await expect(page.getByLabel("开发会话凭据")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "退出", exact: true }),
+  ).toBeVisible();
+  const cookies = await page.context().cookies();
+  expect(cookies.find((c) => c.name === "data_agent_session")?.httpOnly).toBe(
+    true,
+  );
   expect(
     await page.evaluate(() => [localStorage.length, sessionStorage.length]),
   ).toEqual([0, 0]);
@@ -58,30 +69,45 @@ test("admin forms, persisted disabled versions, and member/audit boundaries", as
   await page.getByRole("button", { name: "编辑", exact: true }).click();
   await expect(page.getByLabel("连接器引用")).toHaveValue("fixtures/sales");
   await page.getByRole("button", { name: "关闭", exact: true }).click();
-  await page.getByRole("link", { name: "⚙ 运行环境" }).click();
+  await page.getByRole("link", { name: "⚙ 项目运行配置" }).click();
   await page.getByLabel("修改原因").fill("前端验证配置");
   await page.getByRole("button", { name: "保存为新修订" }).click();
   await expect(page.getByText("配置已保存为新修订")).toBeVisible();
-  await page.getByRole("link", { name: "◈ Agent 版本" }).click();
+  await page.getByRole("link", { name: "◈ 模拟 Agent 版本" }).click();
   page.once("dialog", (d) => d.accept());
   await page.getByRole("button", { name: "停用", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "启用", exact: true }),
   ).toBeVisible();
   await page.reload();
-  await page.getByLabel("开发会话凭据").fill(fixture().tokens.admin);
-  await page.getByRole("button", { name: "连接工作空间 →" }).click();
-  await page.getByRole("link", { name: "◈ Agent 版本" }).click();
+  await expect(
+    page.getByRole("button", { name: "退出", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "◈ 模拟 Agent 版本" }).click();
   await expect(
     page.getByRole("button", { name: "启用", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "启用", exact: true }).click();
   await page.getByRole("button", { name: "退出", exact: true }).click();
-  await page.getByLabel("开发会话凭据").fill(fixture().tokens.auditor);
-  await page.getByRole("button", { name: "连接工作空间 →" }).click();
+  await page
+    .getByLabel("账号", { exact: true })
+    .fill(fixture().accounts.auditor.username);
+  await page
+    .getByLabel("密码", { exact: true })
+    .fill(fixture().accounts.auditor.password);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
   await page.getByRole("link", { name: "≡ 操作审计" }).click();
   await expect(page.getByRole("heading", { name: "操作审计" })).toBeVisible();
   await expect(page.getByRole("link", { name: "▦ 数据与知识" })).toHaveCount(0);
+  await expect(page.locator(".sidebar nav a")).toHaveCount(1);
+  await expect(page.locator(".sidebar .new")).toHaveCount(0);
+  await page.goto(`/projects/${fixture().project_id}/analysis/new`);
+  await expect(page).toHaveURL(/\/audit$/);
+  await expect(page.getByRole("heading", { name: "操作审计" })).toBeVisible();
+  await page.goto(`/projects/${fixture().project_id}/conversations`);
+  await expect(
+    page.getByText("当前页面不可用，或你没有访问此操作的权限。"),
+  ).toBeVisible();
 });
 
 test("project changes clear results and a live permission change hides completed content", async ({
@@ -101,6 +127,8 @@ test("project changes clear results and a live permission change hides completed
   await page
     .getByLabel("项目", { exact: true })
     .selectOption(f.other_project_id);
+  await expect(page.getByRole("heading", { name: "分析工作台" })).toBeVisible();
+  await page.locator(".sidebar .new").click();
   await expect(
     page.getByText("当前没有可读取的来源，请联系项目管理员配置授权。"),
   ).toBeVisible();
@@ -108,8 +136,7 @@ test("project changes clear results and a live permission change hides completed
     0,
   );
   await page.goto(url);
-  await page.getByLabel("开发会话凭据").fill(f.tokens.analyst);
-  await page.getByRole("button", { name: "连接工作空间 →" }).click();
+
   await expect(
     page.getByRole("cell", { name: "80", exact: true }),
   ).toBeVisible();
@@ -194,4 +221,109 @@ test("an accepted submission with a lost response retries the original idempoten
     .getByRole("cell", { name: "80", exact: true })
     .boundingBox();
   expect(box!.y).toBeGreaterThan(result!.y + result!.height);
+});
+
+test("workbench resumes the existing analysis while New opens a blank composer", async ({
+  page,
+}) => {
+  await connect(page);
+  await page.getByLabel("Agent 版本").selectOption(fixture().agent_id);
+  await page.getByLabel("▦ 销售月报").check();
+  await page
+    .getByRole("textbox", { name: "分析问题" })
+    .fill("区分工作台和新建入口");
+  await page.getByRole("button", { name: "发送分析 ↑" }).click();
+  await expect(
+    page.getByRole("cell", { name: "80", exact: true }),
+  ).toBeVisible();
+  const conversationUrl = page.url().split("?")[0];
+  let creations = 0;
+  page.on("request", (req) => {
+    if (
+      req.method() === "POST" &&
+      /\/projects\/[^/]+\/conversations$/.test(req.url())
+    )
+      creations++;
+  });
+  await page.getByRole("link", { name: "◫ 分析工作台" }).click();
+  await expect(page.getByRole("heading", { name: "分析工作台" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "分析问题" })).toHaveCount(0);
+  await page.getByRole("link", { name: "继续当前分析 →" }).click();
+  await expect(page).toHaveURL(conversationUrl);
+  await expect(
+    page.getByRole("cell", { name: "80", exact: true }),
+  ).toBeVisible();
+  await page.locator(".sidebar .new").click();
+  await expect(page).toHaveURL(/\/analysis\/new$/);
+  await expect(page.getByRole("textbox", { name: "分析问题" })).toHaveValue("");
+  await expect(page.getByRole("cell", { name: "80", exact: true })).toHaveCount(
+    0,
+  );
+  expect(creations).toBe(0);
+});
+
+test("bad passwords are rejected, password change invalidates other sessions, logout persists", async ({
+  page,
+  browser,
+}) => {
+  const f = fixture();
+  await page.goto(`/projects/${f.project_id}/audit`);
+  await page
+    .getByLabel("账号", { exact: true })
+    .fill(f.accounts.auditor.username);
+  await page.getByLabel("密码", { exact: true }).fill("wrong-password");
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(
+    page.getByText("账号或密码不正确，或登录暂不可用。多次失败后请稍后重试。"),
+  ).toBeVisible();
+  await page
+    .getByLabel("密码", { exact: true })
+    .fill(f.accounts.auditor.password);
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "操作审计" })).toBeVisible();
+  const other = await browser.newContext();
+  const second = await other.newPage();
+  try {
+    await connect(second, "auditor");
+    await page.getByRole("button", { name: "修改密码", exact: true }).click();
+    await page
+      .getByLabel("当前密码", { exact: true })
+      .fill(f.accounts.auditor.password);
+    const updated = f.accounts.auditor.password + "-updated";
+    await page.getByLabel("新密码", { exact: true }).fill(updated);
+    await page.getByLabel("确认新密码").fill(updated + "mismatch");
+    await page.getByRole("button", { name: "保存新密码" }).click();
+    await expect(page.getByText("两次新密码不一致。")).toBeVisible();
+    await page.getByLabel("确认新密码").fill(updated);
+    await page.getByRole("button", { name: "保存新密码" }).click();
+    await expect(
+      page.getByRole("heading", { name: "登录工作空间" }),
+    ).toBeVisible();
+    await second.reload();
+    await expect(
+      second.getByRole("heading", { name: "登录工作空间" }),
+    ).toBeVisible();
+    await page
+      .getByLabel("账号", { exact: true })
+      .fill(f.accounts.auditor.username);
+    await page
+      .getByLabel("密码", { exact: true })
+      .fill(f.accounts.auditor.password);
+    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await expect(
+      page.getByText(
+        "账号或密码不正确，或登录暂不可用。多次失败后请稍后重试。",
+      ),
+    ).toBeVisible();
+    await page.getByLabel("密码", { exact: true }).fill(updated);
+    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "操作审计" })).toBeVisible();
+    await page.getByRole("button", { name: "退出", exact: true }).click();
+    await page.reload();
+    await expect(
+      page.getByRole("heading", { name: "登录工作空间" }),
+    ).toBeVisible();
+  } finally {
+    await other.close();
+  }
 });

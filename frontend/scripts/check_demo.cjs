@@ -1,4 +1,4 @@
-/* Verify the persistent, running experience environment without logging tokens. */
+/* Verify the persistent, running experience environment without logging credentials. */
 const { chromium } = require("playwright");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -8,9 +8,9 @@ const assert = require("node:assert/strict");
   const manifest = JSON.parse(
     fs.readFileSync(path.join(dir, "manifest.json"), "utf8"),
   );
-  const tokens = JSON.parse(
-    fs.readFileSync(path.join(dir, "sessions.json"), "utf8"),
-  ).tokens;
+  const accounts = JSON.parse(
+    fs.readFileSync(path.join(dir, "logins.json"), "utf8"),
+  );
   const verification = JSON.parse(
     fs.readFileSync(path.join(dir, "verification.json"), "utf8"),
   );
@@ -28,8 +28,13 @@ const assert = require("node:assert/strict");
       await page.goto(
         `http://127.0.0.1:5173/projects/${manifest.project_id}/${suffix}`,
       );
-      await page.getByLabel("开发会话凭据").fill(tokens[role]);
-      await page.getByRole("button", { name: "连接工作空间 →" }).click();
+      await page
+        .getByLabel("账号", { exact: true })
+        .fill(accounts[role].username);
+      await page
+        .getByLabel("密码", { exact: true })
+        .fill(accounts[role].password);
+      await page.getByRole("button", { name: "登录", exact: true }).click();
       return page;
     }
     const east = await signIn(

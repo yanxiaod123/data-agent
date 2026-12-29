@@ -11,6 +11,8 @@ export const Session = createContext<null | {
 export const ProjectState = createContext<null | {
   id: string;
   workspace: Workspace;
+  lastConversation?: string;
+  rememberConversation: (id: string) => void;
   refresh: () => void;
 }>(null);
 export function useSession() {

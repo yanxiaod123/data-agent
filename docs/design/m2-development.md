@@ -1,5 +1,7 @@
 # M2 会话与 Run 管理
 
+前端已使用 M1 账号密码及 Cookie 会话，SSE 同样验证 Cookie 或 Bearer，并在每批事件重验会话有效性。分析工作台 `/analysis` 展示概览，`/analysis/new` 为独立空白编辑页；发布的“模拟 Agent 版本”均使用 mock-v1，不改变模型或工具行为。详见[身份与权限说明](identity-and-permissions.md)。
+
 M2 已接入 M1 的主体认证、项目成员校验、Scope、环境修订和审计，提供持久化任务队列与独立模拟 worker。真实 Deep Agents 的装配和 checkpoint 恢复留给 M3。模拟执行器不调用模型或企业数据库，其返回明确标记为 mock。
 
 ## 启动和联调

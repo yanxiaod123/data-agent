@@ -2,6 +2,8 @@ export interface Principal {
   user_id: string;
   tenant_id: string;
   tenant_role: string;
+  display_name?: string;
+  username?: string | null;
 }
 export interface Project {
   id: string;

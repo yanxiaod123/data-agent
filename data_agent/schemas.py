@@ -135,3 +135,15 @@ class ConversationCreate(ScopeRequest):
 
 class RunCreate(Input):
     message: str = Field(min_length=1, max_length=20000)
+
+
+class PasswordLogin(Input):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+    username: str = Field(min_length=1, max_length=120)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class PasswordChange(Input):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)

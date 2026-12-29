@@ -41,6 +41,31 @@ describe("SSE parsing and authenticated transport", () => {
     });
     fetcher.mockRestore();
   });
+  it("uses cookie transport without a synthetic Bearer token for API and SSE", async () => {
+    const fetcher = vi.spyOn(globalThis, "fetch");
+    try {
+      fetcher.mockResolvedValueOnce(new Response('{"user_id":"test"}'));
+      await new Client("cookie").get("/me");
+      expect(fetcher.mock.calls[0][1]?.headers).toEqual({
+        "X-Requested-With": "DataAgent",
+      });
+      fetcher.mockResolvedValueOnce(
+        new Response("id: 1\nevent: run.succeeded\ndata: {}\n\n"),
+      );
+      await readEvents(
+        "cookie",
+        "r",
+        0,
+        new AbortController().signal,
+        () => {},
+      );
+      expect(fetcher.mock.calls[1][1]?.headers).toEqual({
+        "Last-Event-ID": "0",
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
   it("surfaces an expired cursor without interpreting it as successful completion", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response('{"error":{"code":"EVENT_CURSOR_EXPIRED"}}', {

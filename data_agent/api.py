@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from data_agent.db import begin_serialized, database_url, make_engine, sessions
 from data_agent.errors import DomainError
-from data_agent.identity.auth import authenticate
+from data_agent.identity.auth import authenticate, request_token, require_browser_header
 from data_agent.models import AuditEvent
 
 
@@ -33,9 +33,9 @@ def create_app(engine=None):
         credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
         db=Depends(db_session, scope="function"),
     ):
-        if credentials is None:
-            raise DomainError(401, "AUTH_REQUIRED")
-        identity = authenticate(db, credentials.credentials)
+        identity = authenticate(db, request_token(request, credentials))
+        if credentials is None and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            require_browser_header(request)
         request.state.principal = identity
         return identity
 

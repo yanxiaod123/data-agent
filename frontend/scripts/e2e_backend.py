@@ -1,6 +1,7 @@
 """Disposable full-stack fixture. Never touches the developer database."""
 
 import json
+import secrets
 import tempfile
 import threading
 from pathlib import Path
@@ -19,6 +20,7 @@ from data_agent.environments.service import (
     set_resource_status,
 )
 from data_agent.identity.auth import Principal, issue_session
+from data_agent.identity.passwords import set_password
 from data_agent.models import Tenant, User
 from data_agent.runs.service import publish_agent
 from data_agent.runs.worker import MockWorker
@@ -96,7 +98,13 @@ def main():
                 db, admin, other["id"], users["analyst"].id, MemberPut(role="analyst")
             )
             agent = publish_agent(db, admin, pid, AgentPublish())
+            accounts = {}
+            for name, user in users.items():
+                password = secrets.token_urlsafe(18)
+                set_password(db, user, "e2e." + name, password)
+                accounts[name] = {"username": "e2e." + name, "password": password}
             fixture = {
+                "accounts": accounts,
                 "project_id": pid,
                 "other_project_id": other["id"],
                 "resource_id": rid,

@@ -7,6 +7,9 @@ export class ApiError extends Error {
   }
 }
 export const messages: Record<string, string> = {
+  INVALID_CREDENTIALS:
+    "账号或密码不正确，或登录暂不可用。多次失败后请稍后重试。",
+  BROWSER_REQUEST_REQUIRED: "请求来源校验未通过，请刷新页面重试。",
   AUTH_REQUIRED: "会话已过期，请重新连接。",
   NOT_FOUND: "内容不存在或当前身份不可访问。",
   SCOPE_CHANGED: "当前来源权限已变化，历史内容已隐藏。请重新选择来源。",
@@ -40,7 +43,10 @@ export class Client {
       r = await fetch("/v1" + path, {
         ...options,
         headers: {
-          Authorization: `Bearer ${this.token}`,
+          ...(this.token && this.token !== "cookie"
+            ? { Authorization: `Bearer ${this.token}` }
+            : {}),
+          "X-Requested-With": "DataAgent",
           ...(options.body ? { "Content-Type": "application/json" } : {}),
           ...options.headers,
         },

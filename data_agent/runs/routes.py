@@ -3,14 +3,14 @@ import json
 import time
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 
 from data_agent.db import begin_serialized
 from data_agent.environments.service import changed
 from data_agent.errors import DomainError
-from data_agent.identity.auth import authenticate
+from data_agent.identity.auth import authenticate, request_token
 from data_agent.identity.policy import audit, project_member, require_admin
 from data_agent.models import (
     AgentVersion,
@@ -222,6 +222,7 @@ def mount(app, db_session, principal, bearer):
 
     @router.get("/runs/{run_id}/events")
     def stream(
+        request: Request,
         run_id: UUID,
         last: str = Header("0", alias="Last-Event-ID"),
         follow: bool = True,
@@ -242,7 +243,9 @@ def mount(app, db_session, principal, bearer):
             with app.state.sessions() as session:
                 try:
                     begin_serialized(session)
-                    identity = authenticate(session, credentials.credentials)
+                    identity = authenticate(
+                        session, request_token(request, credentials)
+                    )
                     result = s.events(session, identity, str(run_id), cursor)
                     session.commit()
                     return result

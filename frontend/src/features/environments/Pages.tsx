@@ -541,8 +541,9 @@ export function EnvironmentPage() {
   });
   return (
     <>
-      <Heading title="运行环境">
-        变更配置会生成新的修订，保存时校验当前版本。
+      <Heading title="项目运行配置">
+        配置当前项目的任务时限、存储与模型策略。保存会生成新修订并校验当前版本。
+        当前任务时限与状态已生效，查询限额及存储、模型引用待对应执行器接入。
       </Heading>
       <Feedback error={data.error || m.error} loading={data.loading} />
       {saved && <Notice>{saved}</Notice>}
@@ -689,19 +690,20 @@ export function Agents() {
   return (
     <>
       <Heading
-        title="Agent 版本"
+        title="模拟 Agent 版本"
         actions={
           <button className="button primary" onClick={() => setOpen(true)}>
-            发布模拟版本
+            发布模拟配置版本
           </button>
         }
       >
-        当前构建为 mock-v1，已发布版本不覆盖更新。
+        当前所有版本均使用 mock-v1 模拟执行器。发布 v2
+        只新增版本记录，不改变模型、工具或推理行为。
       </Heading>
       <Feedback error={data.error || m.error} loading={data.loading} />
       <div className="section-card">
         <Table
-          heads={["名称", "版本", "构建", "项目状态", "操作"]}
+          heads={["名称", "版本", "执行器实现", "项目状态", "操作"]}
           rows={(data.data || []).map((a) => [
             a.name,
             a.version,
@@ -729,7 +731,7 @@ export function Agents() {
         />
       </div>
       {open && (
-        <Modal title="发布模拟版本" close={() => setOpen(false)}>
+        <Modal title="发布模拟配置版本" close={() => setOpen(false)}>
           <Feedback error={m.error} />
           <form
             onSubmit={(e) => {

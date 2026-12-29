@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import secrets
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import select
 
 from data_agent.db import make_engine, sessions
 from data_agent.environments.service import (
@@ -20,7 +22,8 @@ from data_agent.environments.service import (
     set_resource_status,
 )
 from data_agent.identity.auth import Principal, issue_session
-from data_agent.models import AuditEvent, Tenant, User
+from data_agent.identity.passwords import set_password
+from data_agent.models import AuditEvent, LocalAccount, Tenant, User
 from data_agent.runs.service import publish_agent
 from data_agent.schemas import (
     AgentPublish,
@@ -193,7 +196,9 @@ def prepare():
 
 def renew():
     manifest = json.loads((DIRECTORY / "manifest.json").read_text())
-    engine = make_engine(DB_URL)
+    engine = migrate()
+    login_path = DIRECTORY / "logins.json"
+    logins = json.loads(login_path.read_text()) if login_path.exists() else {}
     with sessions(engine).begin() as db:
         tokens = {}
         for role, user_id in manifest["users"].items():
@@ -202,6 +207,16 @@ def renew():
                 raise RuntimeError(
                     "Demo identity unavailable. Existing data was not modified."
                 )
+            account = db.scalar(
+                select(LocalAccount).where(LocalAccount.user_id == user.id)
+            )
+            if account is None:
+                password = secrets.token_urlsafe(24)
+                account = set_password(db, user, "demo." + role, password)
+                logins[role] = {"username": account.username, "password": password}
+            elif role not in logins or logins[role]["username"] != account.username:
+                # Existing passwords cannot be recovered. Never reset them during prepare.
+                logins[role] = {"username": account.username}
             tokens[role] = issue_session(db, user, 86400)
             db.add(
                 AuditEvent(
@@ -213,6 +228,7 @@ def renew():
                     reason="LOCAL_DEMO",
                 )
             )
+    save_json(login_path, logins)
     expiry = (
         datetime.fromtimestamp(time.time() + 86400, timezone.utc)
         .astimezone()
@@ -222,13 +238,13 @@ def renew():
     text = [
         "# 本地体验账号",
         "",
-        f"会话有效至 {expiry}。凭据仅用于本机演示数据库。",
+        "使用下方账号与初始密码登录。初始密码仅保存在本机忽略目录中。",
         "",
         f"入口 http://127.0.0.1:5173/projects/{manifest['project_id']}/analysis",
         "",
-        "建议使用独立浏览器标签页体验不同账号。刷新页面可换凭据，点击“退出”会吊销当前凭据。",
+        "刷新会恢复登录。切换账号请退出后重新登录，或使用不同浏览器/独立浏览器配置；同源标签页共享登录 Cookie。",
         "",
-        "失效后在仓库根目录执行 `uv run python scripts/demo.py renew`，重新打开此文件获取新凭据。",
+        "登录会话有效 1 小时。退出或过期后用账号密码重新登录，无须续签。修改密码后下方初始密码不再有效。",
         "",
     ]
     for role, name in ROLES.items():
@@ -245,14 +261,23 @@ def renew():
             f"用户 ID `{manifest['users'][role]}`",
             f"入口 http://127.0.0.1:5173/projects/{manifest['project_id']}/{route}",
             "",
-            "连接凭据",
+            f"登录账号 `{logins[role]['username']}`",
+            "",
+            "初始密码（已自行修改时请使用新密码）",
             "",
             "```text",
-            tokens[role],
+            logins[role].get(
+                "password",
+                "已存在本地账号；密码不可恢复，请使用原密码或通过受信任 CLI 重置。",
+            ),
             "```",
             "",
         ]
     text += [
+        "## 调试会话",
+        "",
+        f"API 验证脚本使用 sessions.json 中的 Bearer 凭据，有效至 {expiry}。renew 只续签调试会话，不覆盖账号密码。",
+        "",
         "## 授权管理参考",
         "",
         f"销售数据源 ID `{manifest['resource_id']}`",
@@ -284,7 +309,7 @@ def renew():
     write_private(DIRECTORY / "accounts.md", "\n".join(text))
     engine.dispose()
     print(
-        "Credentials saved to data/demo/accounts.md (24 hours). Tokens were not printed."
+        "Login details saved to data/demo/accounts.md. Existing passwords retained. Secrets were not printed."
     )
 
 
